@@ -7,6 +7,11 @@ All notable user-facing changes, newest first. Categories:
 **Removed** (things taken out),
 **Info** (notes worth knowing).
 
+## 2026-12-10
+
+### Fixed
+- **Update all**: the program being updated no longer shows messages about other programs.
+
 ## 2026-11-12
 
 ### Added

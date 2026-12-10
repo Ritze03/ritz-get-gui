@@ -734,6 +734,16 @@ impl AppState {
         })
     }
 
+    /// The line of NAME's running row in Update all: its own newest `NAME: ...` line, without the name.
+    /// Not [`Self::run_status`], which is the newest line of any program. Hints (`note:`, ...) carry no
+    /// name, so they are left to the log. An update normally prints nothing of its own before its
+    /// result, so the fallback has to stay true for a whole build.
+    pub fn row_status(&self, name: &str) -> &str {
+        let own = self.run_lines().iter().rev().find_map(|l| l.text.strip_prefix(name)?.strip_prefix(": "));
+        let checking = !self.marks.started && !self.marks.legacy;
+        own.unwrap_or(if checking { "Checking for updates\u{2026}" } else { "Installing the update\u{2026}" })
+    }
+
     /// Update all: (programs done, programs to do). ritz-get's own count once it printed one
     /// (`#progress`, the programs of the apply list only: the ones phase 1 settled are not in it),
     /// else the programs with a final result over the programs in the set.
@@ -2961,6 +2971,41 @@ mod tests {
         assert_eq!(status(&a).as_deref(), Some("ritz: FAILED (install.sh exit 1)"));
         // the log itself keeps everything
         assert!(a.state.run_lines().iter().any(|l| l.text.starts_with("   Compiling serde")));
+    }
+
+    /// Update all's running row never shows another program's line (a check result, or a hint printed
+    /// during an earlier program's build), with or without markers.
+    #[test]
+    fn row_status_is_the_programs_own_line() {
+        const INSTALLING: &str = "Installing the update\u{2026}";
+        let (mut a, set) = update_all_started();
+        // check phase: the results of other programs, in the listing but not in the set
+        line(&mut a, "ritz: up to date");
+        assert_eq!(a.state.row_status(&set[0]), "Checking for updates\u{2026}");
+        line(&mut a, &format!("{}: up to date", set[0]));
+
+        line(&mut a, &format!("#start {}", set[1]));
+        line(&mut a, "   Compiling spotatui v0.49.0 (/src/spotagui)");
+        assert_eq!(a.state.progress[&set[1]].phase, Progress::Running);
+        assert_eq!(a.state.row_status(&set[1]), INSTALLING);
+        line(&mut a, &format!("{}: building", set[1]));
+        line(&mut a, "   Compiling serde v1.0.200");
+        assert_eq!(a.state.row_status(&set[1]), "building");
+
+        // the earlier program's hints, before and after its result line
+        line(&mut a, "missing: cargo (try: pacman:rust)");
+        line(&mut a, &format!("{}: FAILED (needs: cargo)", set[1]));
+        line(&mut a, "note: log out to finish");
+        line(&mut a, &format!("#start {}", set[2]));
+        line(&mut a, "   Compiling other v0.1.0");
+        assert_eq!(a.state.row_status(&set[2]), INSTALLING);
+        assert!(visible_log(&a).contains(&format!("{}: up to date", set[0])), "the log keeps everything");
+
+        // an older ritz-get without markers
+        let (mut b, set) = update_all_started();
+        line(&mut b, &format!("{}: updated aaa1111 -> bbb2222", set[0]));
+        assert_eq!(b.state.progress[&set[1]].phase, Progress::Running);
+        assert_eq!(b.state.row_status(&set[1]), INSTALLING);
     }
 
     /// Markers on a single command change nothing but the counters; other `#` lines are ignored and hidden.

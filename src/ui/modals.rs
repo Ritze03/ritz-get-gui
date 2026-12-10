@@ -904,10 +904,7 @@ fn row_view(state: &AppState, name: &str, cp: &CardProgress) -> (&'static str, C
     let dim = theme::TEXT_DIM;
     match &cp.phase {
         Progress::Queued => ("Queued", dim, "Waiting".into(), dim, RowBar::Empty),
-        Progress::Running => {
-            let line = state.run_status().map_or_else(|| "Starting\u{2026}".to_owned(), |l| l.text.clone());
-            ("Updating\u{2026}", theme::ACCENT, line, theme::TEXT, RowBar::Sweep)
-        }
+        Progress::Running => ("Updating\u{2026}", theme::ACCENT, state.row_status(name).to_owned(), theme::TEXT, RowBar::Sweep),
         Progress::Done => ("Done", theme::GOOD, "Finished".into(), dim, RowBar::Full(theme::GOOD)),
         Progress::Failed => {
             let prefix = format!("{name}: FAILED (");

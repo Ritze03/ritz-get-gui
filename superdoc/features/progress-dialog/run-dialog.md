@@ -48,6 +48,10 @@ Asked only after a **successful first install**. `mutation_finished` sets `App::
 
 Title and count come from `run_all_title` / `run_counts` / `run_counted`: "Checking for updates…" until the first `#start`, then "Updating NAME…" until the first `#progress`, then "Updating N of M…" using ritz-get's own count (an older ritz-get without markers: the count of the set). A count bar (sweep while not counted), one row per program (`update_row`: icon, name, mono line, pill, own 3 px bar; the running row is tinted and scrolled into view once), and, when finished, a tally (`tally`: "2 updated, 1 up to date, …") and a note that failed programs' installed versions are unchanged. The icon is the app's own (`ritz-get-gui`).
 
+The running row's mono line is `AppState::row_status`: that program's own newest `NAME: ...` line without the name, else "Checking for updates…" (before the first `#start`, or before `Marks::legacy` is set) or "Installing the update…". It never shows another program's line or a hint (`missing:`, `note:`, ...); those are in the log.
+
+*Why:* `run_status` is the newest line of any program, so the row kept showing a different program's check result during a whole build. Hints carry no program name, and build tools print `note:` too, so they cannot be tied to a row. The fallback is worded for a whole build because ritz-get normally prints nothing of its own between `#start` and the result line.
+
 ### Bar fade
 
 When a command ends, `finish_progress` stamps `ended`. `expire_progress` (called every frame from `App::update`) removes finished bars `PROGRESS_FADE` (2000 ms) later, but not while `busy`, `loading`, or the run dialog is open (`Modal::Run` with a run): the dialog's rows *are* these bars and go once it closes. It returns the time to the next expiry for the repaint timer. `progress_running` keeps a repaint timer going while a bar animates.
